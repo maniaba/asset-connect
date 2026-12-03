@@ -61,12 +61,12 @@ final class AssetSaveEventsTest extends AssetConnectFeatureTestCase
             ->toAssetCollection(FakeDocumentCollection::class);
 
         $version = $asset->metadata->userCustom->getVersion();
-        $this->assertGreaterThan(0, (int) $version);
+        $this->assertSame('1', $version);
         $this->assertTrue($asset->setCustomProperty('title', 'Current')->saveWithCustomPropertiesVersion($version));
 
         $fresh = AssetModel::init(false)->find($asset->id);
         $this->assertInstanceOf(Asset::class, $fresh);
-        $this->assertGreaterThan((int) $version, (int) $fresh->metadata->userCustom->getVersion());
+        $this->assertSame('2', $fresh->metadata->userCustom->getVersion());
         $this->assertSame($asset->metadata->userCustom->getVersion(), $fresh->metadata->userCustom->getVersion());
 
         $fresh->setCustomProperty('title', 'Outdated');

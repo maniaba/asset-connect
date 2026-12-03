@@ -60,12 +60,4 @@ final class UserCustomProperty extends BaseProperty
     {
         parent::set(self::VERSION, $version);
     }
-
-    /**
-     * @internal
-     */
-    public static function nextVersion(string $previous = '0'): string
-    {
-        return (string) max((int) (microtime(true) * 1_000_000), (int) $previous + 1);
-    }
 }

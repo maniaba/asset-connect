@@ -100,7 +100,7 @@ class AssetModel extends BaseModel
             throw AssetException::forCustomPropertyConflict();
         }
 
-        $next     = UserCustomProperty::nextVersion($current);
+        $next     = (string) ((int) $current + 1);
         $metadata = $asset->metadata->jsonSerialize();
 
         $metadata[UserCustomProperty::getName()][UserCustomProperty::VERSION] = $next;
