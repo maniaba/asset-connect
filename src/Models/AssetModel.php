@@ -82,19 +82,16 @@ class AssetModel extends BaseModel
      */
     public function saveVersioned(Asset $asset, ?int $version = null): bool
     {
-        $stored = $this->db->table($this->table)
-            ->select(self::METADATA_COLUMN)
+        $stored = $this->allowCallbacks(false)
             ->where($this->primaryKey, $asset->id)
-            ->where($this->deletedField)
-            ->get()
-            ->getRowArray();
-        if ($stored === null) {
+            ->findColumn(self::METADATA_COLUMN);
+        if ($stored === null || $stored === []) {
             return false;
         }
 
         $properties = $asset->metadata->userCustom;
         $loaded     = $properties->getVersion();
-        $raw        = $stored[self::METADATA_COLUMN];
+        $raw        = $stored[0];
         $current    = UserCustomProperty::create(json_decode($raw ?: '{}', true, 512, JSON_THROW_ON_ERROR) ?? [])->getVersion();
         if ($current > min($loaded, $version ?? $loaded)) {
             throw AssetException::forCustomPropertyConflict();
