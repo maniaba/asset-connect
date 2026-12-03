@@ -472,6 +472,8 @@ Saves the asset to the database.
 
 When the model save succeeds without model errors, `save()` dispatches `asset.updated`.
 
+Send the original `custom_properties_version` string from the asset JSON with custom property edits. Call `$asset->saveWithCustomPropertiesVersion($version)` with that value. If the database has a newer version, the save throws an `AssetException` with code `409`. New assets get a version based on microsecond time. Existing records without a saved version return `"0"` until their next save.
+
 **Returns:**
 - True if the asset was saved successfully, false otherwise.
 

@@ -9,7 +9,9 @@ use CodeIgniter\Entity\Entity;
 use CodeIgniter\Validation\ValidationInterface;
 use Maniaba\AssetConnect\Asset\Asset;
 use Maniaba\AssetConnect\Asset\Interfaces\AssetCollectionDefinitionInterface;
+use Maniaba\AssetConnect\Asset\Properties\UserCustomProperty;
 use Maniaba\AssetConnect\Config\Asset as AssetConfig;
+use Maniaba\AssetConnect\Exceptions\AssetException;
 use Maniaba\AssetConnect\Traits\UseAssetConnectTrait;
 use Override;
 use RuntimeException;
@@ -73,6 +75,51 @@ class AssetModel extends BaseModel
     protected function setConfigTableName(): string
     {
         return 'assets';
+    }
+
+    /**
+     * @internal
+     */
+    public function saveVersioned(Asset $asset, ?string $version = null): bool
+    {
+        $stored = $this->db->table($this->table)
+            ->select(self::METADATA_COLUMN)
+            ->where($this->primaryKey, $asset->id)
+            ->where($this->deletedField)
+            ->get()
+            ->getRowArray();
+        if ($stored === null) {
+            return false;
+        }
+
+        $properties = $asset->metadata->userCustom;
+        $loaded     = $properties->getVersion();
+        $raw        = $stored[self::METADATA_COLUMN];
+        $current    = UserCustomProperty::create(json_decode($raw ?: '{}', true, 512, JSON_THROW_ON_ERROR) ?? [])->getVersion();
+        if ((int) $current > min((int) $loaded, (int) ($version ?? $loaded))) {
+            throw AssetException::forCustomPropertyConflict();
+        }
+
+        $next     = UserCustomProperty::nextVersion($current);
+        $metadata = $asset->metadata->jsonSerialize();
+
+        $metadata[UserCustomProperty::getName()][UserCustomProperty::VERSION] = $next;
+
+        $fields                        = $asset->toRawArray();
+        $fields[self::METADATA_COLUMN] = json_encode($metadata, JSON_THROW_ON_ERROR);
+
+        // A competing save between the read and the update must also be rejected.
+        $column = $this->getDatabasePlatform() === 'SQLSRV' ? 'CAST(metadata AS VARCHAR(MAX))' : self::METADATA_COLUMN;
+        if (! $this->where($column, $raw)->where($this->deletedField)->update($asset->id, $fields)) {
+            return false;
+        }
+        if ($this->db->affectedRows() === 0) {
+            throw AssetException::forCustomPropertyConflict();
+        }
+
+        $properties->setVersion($next);
+
+        return true;
     }
 
     /**

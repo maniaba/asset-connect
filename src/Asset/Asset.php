@@ -124,7 +124,7 @@ class Asset extends Entity implements JsonSerializable
     final protected function setMetadata(AssetMetadata|string|null $metadata): static
     {
         if (is_string($metadata)) {
-            $metadata = new AssetMetadata(json_decode($metadata, true));
+            $metadata = new AssetMetadata(json_decode($metadata, true) ?? []);
         } elseif ($metadata === null) {
             $metadata = new AssetMetadata();
         }
@@ -141,7 +141,7 @@ class Asset extends Entity implements JsonSerializable
 
             if (is_string($value)) {
                 $value          = json_decode($value, true);
-                $this->metadata = new AssetMetadata($value);
+                $this->metadata = new AssetMetadata($value ?? []);
             } elseif (is_array($value)) {
                 $this->metadata = new AssetMetadata($value);
             } elseif ($value instanceof AssetMetadata) {
@@ -499,6 +499,16 @@ class Asset extends Entity implements JsonSerializable
      */
     public function save(): bool
     {
+        return $this->saveWithCustomPropertiesVersion($this->getMetadata()->userCustom->getVersion());
+    }
+
+    /**
+     * Save changes with the version originally read by the caller.
+     *
+     * @throws AssetException If the database has a newer version
+     */
+    public function saveWithCustomPropertiesVersion(string $version): bool
+    {
         $data = Asset::create([
             'id'         => $this->id,
             'metadata'   => $this->getMetadata(),
@@ -508,7 +518,7 @@ class Asset extends Entity implements JsonSerializable
         ]);
 
         $model  = AssetModel::init(false);
-        $result = $model->save($data);
+        $result = $model->saveVersioned($data, $version);
 
         if ($result) {
             // Trigger asset.updated event
@@ -548,7 +558,7 @@ class Asset extends Entity implements JsonSerializable
         $this->updated_at = Time::now();
 
         $model  = AssetModel::init(false);
-        $result = $model->save(Asset::create([
+        $result = $model->saveVersioned(Asset::create([
             'id'         => $this->id,
             'storage'    => $this->storage,
             'path'       => $this->path,
@@ -650,6 +660,7 @@ class Asset extends Entity implements JsonSerializable
             'url_relative'        => $this->getUrlRelative(),
             'variants'            => [],
         ];
+        $data['custom_properties_version'] = $this->getMetadata()->userCustom->getVersion();
 
         foreach ($this->getMetadata()->assetVariant->getVariants() as $variant) {
             $data['variants'][$variant->name] = [

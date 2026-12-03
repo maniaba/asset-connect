@@ -8,6 +8,7 @@ use CodeIgniter\Entity\Entity;
 use CodeIgniter\Events\Events;
 use CodeIgniter\Files\File;
 use CodeIgniter\I18n\Time;
+use Maniaba\AssetConnect\Asset\Properties\UserCustomProperty;
 use Maniaba\AssetConnect\AssetCollection\AssetCollection;
 use Maniaba\AssetConnect\AssetCollection\SetupAssetCollection;
 use Maniaba\AssetConnect\AssetConnect;
@@ -276,6 +277,7 @@ final class AssetPersistenceManager
     public function insertAsset(AssetModel $model): void
     {
         $this->copyInsertAttempted = $this->copyFileName !== null;
+        $this->asset->metadata->userCustom->setVersion(UserCustomProperty::nextVersion());
         if (! $model->save($this->asset)) {
             throw AssetException::forDatabaseError($model->errors() ?: ['Could not insert asset.']);
         }

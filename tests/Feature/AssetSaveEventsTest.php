@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use CodeIgniter\Events\Events;
+use Maniaba\AssetConnect\Asset\Asset;
 use Maniaba\AssetConnect\Events\AssetCreated;
 use Maniaba\AssetConnect\Events\AssetUpdated;
+use Maniaba\AssetConnect\Exceptions\AssetException;
+use Maniaba\AssetConnect\Models\AssetModel;
 use Tests\Support\AssetCollections\FakeDocumentCollection;
 use Tests\Support\AssetConnectFeatureTestCase;
 
@@ -46,6 +49,38 @@ final class AssetSaveEventsTest extends AssetConnectFeatureTestCase
         } finally {
             $this->resetAssetSaveEventListeners();
         }
+    }
+
+    public function testSaveRejectsAnOutdatedCustomPropertyVersion(): void
+    {
+        $asset = $this->createFakeEntity()
+            ->addAsset($this->createSourceFile('version.txt', 'asset content'))
+            ->usingFileName('version.txt')
+            ->preservingOriginal()
+            ->withCustomProperty('title', 'Original')
+            ->toAssetCollection(FakeDocumentCollection::class);
+
+        $version = $asset->metadata->userCustom->getVersion();
+        $this->assertGreaterThan(0, (int) $version);
+        $this->assertTrue($asset->setCustomProperty('title', 'Current')->saveWithCustomPropertiesVersion($version));
+
+        $fresh = AssetModel::init(false)->find($asset->id);
+        $this->assertInstanceOf(Asset::class, $fresh);
+        $this->assertGreaterThan((int) $version, (int) $fresh->metadata->userCustom->getVersion());
+        $this->assertSame($asset->metadata->userCustom->getVersion(), $fresh->metadata->userCustom->getVersion());
+
+        $fresh->setCustomProperty('title', 'Outdated');
+
+        try {
+            $fresh->saveWithCustomPropertiesVersion($version);
+            $this->fail('Expected an asset version conflict.');
+        } catch (AssetException $exception) {
+            $this->assertSame(409, $exception->getCode());
+        }
+
+        $saved = AssetModel::init(false)->find($asset->id);
+        $this->assertInstanceOf(Asset::class, $saved);
+        $this->assertSame(['title' => 'Current'], $saved->getCustomProperties());
     }
 
     private function resetAssetSaveEventListeners(): void

@@ -75,6 +75,13 @@ class AssetException extends LogicException
         return new self($errors, $message, 500);
     }
 
+    public static function forCustomPropertyConflict(): self
+    {
+        $message = 'The asset custom properties have changed. Reload the asset and try again.';
+
+        return new self($message, $message, 409);
+    }
+
     public static function forPendingAssetNotFound(string $id): self
     {
         $message = lang('Asset.exception.pending_asset_not_found', ['id' => $id]);

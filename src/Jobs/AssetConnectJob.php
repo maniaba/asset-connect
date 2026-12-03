@@ -56,7 +56,7 @@ final class AssetConnectJob extends BaseJob implements JobInterface
             'metadata' => $this->getAsset()->metadata,
         ]);
 
-        AssetModel::init(false)->save($newAsset);
+        AssetModel::init(false)->saveVersioned($newAsset);
 
         // Trigger the asset updated event
         Events::trigger(AssetUpdated::name(), AssetUpdated::createFromId($this->getAsset()->id));
