@@ -61,12 +61,13 @@ final class AssetSaveEventsTest extends AssetConnectFeatureTestCase
             ->toAssetCollection(FakeDocumentCollection::class);
 
         $version = $asset->metadata->userCustom->getVersion();
-        $this->assertSame('1', $version);
+        $this->assertSame(1, $version);
         $this->assertTrue($asset->setCustomProperty('title', 'Current')->expectCustomPropertiesVersion($version)->save());
 
         $fresh = AssetModel::init(false)->find($asset->id);
         $this->assertInstanceOf(Asset::class, $fresh);
-        $this->assertSame('2', $fresh->metadata->userCustom->getVersion());
+        $this->assertSame(2, $fresh->metadata->userCustom->getVersion());
+        $this->assertSame(2, $fresh->getCustomProperty('version'));
         $this->assertSame($asset->metadata->userCustom->getVersion(), $fresh->metadata->userCustom->getVersion());
 
         $fresh->setCustomProperty('title', 'Outdated');
@@ -83,7 +84,7 @@ final class AssetSaveEventsTest extends AssetConnectFeatureTestCase
         $this->assertSame(['title' => 'Current'], $saved->getCustomProperties());
 
         $this->assertTrue($asset->setCustomProperty('title', 'Next')->save());
-        $this->assertSame('3', $asset->metadata->userCustom->getVersion());
+        $this->assertSame(3, $asset->metadata->userCustom->getVersion());
     }
 
     private function resetAssetSaveEventListeners(): void

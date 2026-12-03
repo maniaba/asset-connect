@@ -77,7 +77,7 @@ class Asset extends Entity implements JsonSerializable
         'size'        => 'int',
     ];
     private AssetMetadata $metadata;
-    private ?string $expectedCustomPropertiesVersion = null;
+    private ?int $expectedCustomPropertiesVersion = null;
 
     protected function getEntityTypeClassName(): string
     {
@@ -493,7 +493,7 @@ class Asset extends Entity implements JsonSerializable
         return $this;
     }
 
-    public function expectCustomPropertiesVersion(string $version): static
+    public function expectCustomPropertiesVersion(int $version): static
     {
         $this->expectedCustomPropertiesVersion = $version;
 

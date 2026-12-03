@@ -276,7 +276,7 @@ final class AssetPersistenceManager
     public function insertAsset(AssetModel $model): void
     {
         $this->copyInsertAttempted = $this->copyFileName !== null;
-        $this->asset->metadata->userCustom->setVersion('1');
+        $this->asset->metadata->userCustom->setVersion(1);
         if (! $model->save($this->asset)) {
             throw AssetException::forDatabaseError($model->errors() ?: ['Could not insert asset.']);
         }

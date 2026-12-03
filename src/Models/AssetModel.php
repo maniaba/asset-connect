@@ -80,7 +80,7 @@ class AssetModel extends BaseModel
     /**
      * @internal
      */
-    public function saveVersioned(Asset $asset, ?string $version = null): bool
+    public function saveVersioned(Asset $asset, ?int $version = null): bool
     {
         $stored = $this->db->table($this->table)
             ->select(self::METADATA_COLUMN)
@@ -96,11 +96,11 @@ class AssetModel extends BaseModel
         $loaded     = $properties->getVersion();
         $raw        = $stored[self::METADATA_COLUMN];
         $current    = UserCustomProperty::create(json_decode($raw ?: '{}', true, 512, JSON_THROW_ON_ERROR) ?? [])->getVersion();
-        if ((int) $current > min((int) $loaded, (int) ($version ?? $loaded))) {
+        if ($current > min($loaded, $version ?? $loaded)) {
             throw AssetException::forCustomPropertyConflict();
         }
 
-        $next     = (string) ((int) $current + 1);
+        $next     = $current + 1;
         $metadata = $asset->metadata->jsonSerialize();
 
         $metadata[UserCustomProperty::getName()][UserCustomProperty::VERSION] = $next;

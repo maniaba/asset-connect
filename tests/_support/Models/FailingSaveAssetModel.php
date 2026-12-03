@@ -19,7 +19,7 @@ final class FailingSaveAssetModel extends AssetModel
     }
 
     #[Override]
-    public function saveVersioned(Asset $asset, ?string $version = null): bool
+    public function saveVersioned(Asset $asset, ?int $version = null): bool
     {
         return $this->save($asset);
     }

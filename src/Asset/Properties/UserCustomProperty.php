@@ -17,11 +17,11 @@ final class UserCustomProperty extends BaseProperty
         return 'user_custom';
     }
 
-    public function getVersion(): string
+    public function getVersion(): int
     {
         $version = $this->get(self::VERSION);
 
-        return is_numeric($version) ? (string) $version : '0';
+        return is_numeric($version) ? (int) $version : 0;
     }
 
     #[Override]
@@ -56,7 +56,7 @@ final class UserCustomProperty extends BaseProperty
     /**
      * @internal
      */
-    public function setVersion(string $version): void
+    public function setVersion(int $version): void
     {
         parent::set(self::VERSION, $version);
     }
