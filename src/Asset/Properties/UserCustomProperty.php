@@ -9,7 +9,7 @@ use Override;
 
 final class UserCustomProperty extends BaseProperty
 {
-    public const string VERSION = 'version';
+    public const string VERSION = '_asset_connect_version';
 
     #[Override]
     public static function getName(): string
