@@ -77,6 +77,7 @@ class Asset extends Entity implements JsonSerializable
         'size'        => 'int',
     ];
     private AssetMetadata $metadata;
+    private ?string $expectedCustomPropertiesVersion = null;
 
     protected function getEntityTypeClassName(): string
     {
@@ -492,22 +493,21 @@ class Asset extends Entity implements JsonSerializable
         return $this;
     }
 
+    public function expectCustomPropertiesVersion(string $version): static
+    {
+        $this->expectedCustomPropertiesVersion = $version;
+
+        return $this;
+    }
+
     /**
      * Save the asset to the database.
      *
      * @return bool True if the asset was saved successfully, false otherwise
-     */
-    public function save(): bool
-    {
-        return $this->saveWithCustomPropertiesVersion($this->getMetadata()->userCustom->getVersion());
-    }
-
-    /**
-     * Save changes with the version originally read by the caller.
      *
      * @throws AssetException If the database has a newer version
      */
-    public function saveWithCustomPropertiesVersion(string $version): bool
+    public function save(): bool
     {
         $data = Asset::create([
             'id'         => $this->id,
@@ -518,9 +518,11 @@ class Asset extends Entity implements JsonSerializable
         ]);
 
         $model  = AssetModel::init(false);
-        $result = $model->saveVersioned($data, $version);
+        $result = $model->saveVersioned($data, $this->expectedCustomPropertiesVersion);
 
         if ($result) {
+            $this->expectedCustomPropertiesVersion = null;
+
             // Trigger asset.updated event
             Events::trigger(AssetUpdated::name(), AssetUpdated::createFromId($this->id));
         }

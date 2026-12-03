@@ -62,7 +62,7 @@ final class AssetSaveEventsTest extends AssetConnectFeatureTestCase
 
         $version = $asset->metadata->userCustom->getVersion();
         $this->assertSame('1', $version);
-        $this->assertTrue($asset->setCustomProperty('title', 'Current')->saveWithCustomPropertiesVersion($version));
+        $this->assertTrue($asset->setCustomProperty('title', 'Current')->expectCustomPropertiesVersion($version)->save());
 
         $fresh = AssetModel::init(false)->find($asset->id);
         $this->assertInstanceOf(Asset::class, $fresh);
@@ -72,7 +72,7 @@ final class AssetSaveEventsTest extends AssetConnectFeatureTestCase
         $fresh->setCustomProperty('title', 'Outdated');
 
         try {
-            $fresh->saveWithCustomPropertiesVersion($version);
+            $fresh->expectCustomPropertiesVersion($version)->save();
             $this->fail('Expected an asset version conflict.');
         } catch (AssetException $exception) {
             $this->assertSame(409, $exception->getCode());
@@ -81,6 +81,9 @@ final class AssetSaveEventsTest extends AssetConnectFeatureTestCase
         $saved = AssetModel::init(false)->find($asset->id);
         $this->assertInstanceOf(Asset::class, $saved);
         $this->assertSame(['title' => 'Current'], $saved->getCustomProperties());
+
+        $this->assertTrue($asset->setCustomProperty('title', 'Next')->save());
+        $this->assertSame('3', $asset->metadata->userCustom->getVersion());
     }
 
     private function resetAssetSaveEventListeners(): void
