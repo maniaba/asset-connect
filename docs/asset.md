@@ -474,6 +474,8 @@ When the model save succeeds without model errors, `save()` dispatches `asset.up
 
 Send the original `custom_properties.__metadata_version__` integer from the asset JSON with custom property edits. Apply the editable properties and pass the version to `$asset->expectCustomPropertiesVersion($version)->save()`. If the database has a newer version, `save()` throws an `AssetException` with code `409`. After a successful save, the asset uses its new version for subsequent saves. New assets start at version `1`, and existing records without a saved version return `0`.
 
+When saving an `Asset` through a custom asset model, use the model's regular `save($asset)` method. Custom overrides that call `parent::save($asset)` inherit the version check.
+
 **Returns:**
 - True if the asset was saved successfully, false otherwise.
 

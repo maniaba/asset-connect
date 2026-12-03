@@ -493,11 +493,21 @@ class Asset extends Entity implements JsonSerializable
         return $this;
     }
 
-    public function expectCustomPropertiesVersion(int $version): static
+    public function expectCustomPropertiesVersion(?int $version): static
     {
         $this->expectedCustomPropertiesVersion = $version;
 
         return $this;
+    }
+
+    /**
+     * @internal
+     */
+    public function getExpectedCustomPropertiesVersion(): int
+    {
+        $loaded = $this->getMetadata()->userCustom->getVersion();
+
+        return min($loaded, $this->expectedCustomPropertiesVersion ?? $loaded);
     }
 
     /**
@@ -516,9 +526,10 @@ class Asset extends Entity implements JsonSerializable
             'order'      => $this->order,
             'updated_at' => $this->updated_at,
         ]);
+        $data->expectedCustomPropertiesVersion = $this->expectedCustomPropertiesVersion;
 
         $model  = AssetModel::init(false);
-        $result = $model->saveVersioned($data, $this->expectedCustomPropertiesVersion);
+        $result = $model->save($data);
 
         if ($result) {
             $this->expectedCustomPropertiesVersion = null;
@@ -560,7 +571,7 @@ class Asset extends Entity implements JsonSerializable
         $this->updated_at = Time::now();
 
         $model  = AssetModel::init(false);
-        $result = $model->saveVersioned(Asset::create([
+        $result = $model->save(Asset::create([
             'id'         => $this->id,
             'storage'    => $this->storage,
             'path'       => $this->path,

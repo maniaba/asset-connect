@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Support\Models;
 
-use Maniaba\AssetConnect\Asset\Asset;
 use Maniaba\AssetConnect\Models\AssetModel;
 use Override;
 
@@ -16,12 +15,6 @@ final class FailingSaveAssetModel extends AssetModel
         unset($row);
 
         return false;
-    }
-
-    #[Override]
-    public function saveVersioned(Asset $asset, ?int $version = null): bool
-    {
-        return $this->save($asset);
     }
 
     #[Override]

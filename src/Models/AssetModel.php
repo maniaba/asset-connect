@@ -35,6 +35,11 @@ class AssetModel extends BaseModel
     private const string METADATA_COLUMN             = 'metadata';
     private const string USER_CUSTOM_METADATA_OBJECT = 'user_custom';
 
+    /**
+     * @var array<string, mixed>|null
+     */
+    private ?array $assetUpdateConditions = null;
+
     protected $allowedFields = [
         'entity_type', 'entity_id', 'collection', 'storage', 'name', 'file_name', 'mime_type', 'size', 'path', 'order', 'metadata', 'created_at', 'updated_at', 'deleted_at',
     ];
@@ -77,46 +82,76 @@ class AssetModel extends BaseModel
         return 'assets';
     }
 
-    /**
-     * @internal
-     */
-    public function saveVersioned(Asset $asset, ?int $version = null): bool
+    #[Override]
+    public function save($row): bool
     {
-        $stored = $this->allowCallbacks(false)
-            ->where($this->primaryKey, $asset->id)
-            ->findColumn(self::METADATA_COLUMN);
-        if ($stored === null || $stored === []) {
+        if (! $row instanceof Asset || $row->id <= 0) {
+            return parent::save($row);
+        }
+
+        $callbacks = $this->tempAllowCallbacks;
+        $this->allowCallbacks(false)
+            ->select([$this->primaryKey, self::METADATA_COLUMN])
+            ->asArray();
+
+        try {
+            $stored = parent::find($row->id);
+        } finally {
+            $this->allowCallbacks($callbacks);
+        }
+
+        if (! is_array($stored) || (int) ($stored[$this->primaryKey] ?? 0) !== $row->id) {
             return false;
         }
 
-        $properties = $asset->metadata->userCustom;
-        $loaded     = $properties->getVersion();
-        $raw        = $stored[0];
-        $current    = UserCustomProperty::create(json_decode($raw ?: '{}', true, 512, JSON_THROW_ON_ERROR) ?? [])->getVersion();
-        if ($current > min($loaded, $version ?? $loaded)) {
+        $raw     = $stored[self::METADATA_COLUMN];
+        $current = UserCustomProperty::create(json_decode($raw ?: '{}', true, 512, JSON_THROW_ON_ERROR) ?? [])->getVersion();
+        if ($current > $row->getExpectedCustomPropertiesVersion()) {
             throw AssetException::forCustomPropertyConflict();
         }
 
-        $next     = $current + 1;
-        $metadata = $asset->metadata->jsonSerialize();
-
-        $metadata[UserCustomProperty::getName()][UserCustomProperty::VERSION] = $next;
-
-        $fields                        = $asset->toRawArray();
-        $fields[self::METADATA_COLUMN] = json_encode($metadata, JSON_THROW_ON_ERROR);
+        $properties = $row->metadata->userCustom;
+        $loaded     = $properties->getVersion();
+        $saved      = false;
 
         // A competing save between the read and the update must also be rejected.
-        $column = $this->getDatabasePlatform() === 'SQLSRV' ? 'CAST(metadata AS VARCHAR(MAX))' : self::METADATA_COLUMN;
-        if (! $this->where($column, $raw)->where($this->deletedField)->update($asset->id, $fields)) {
-            return false;
+        $column             = $this->getDatabasePlatform() === 'SQLSRV' ? 'CAST(metadata AS VARCHAR(MAX))' : self::METADATA_COLUMN;
+        $previousConditions = $this->assetUpdateConditions;
+
+        $properties->setVersion($current + 1);
+        $this->assetUpdateConditions = [$column => $raw, $this->deletedField => null];
+
+        try {
+            $saved = parent::save($row);
+            if ($saved) {
+                $row->expectCustomPropertiesVersion(null);
+            }
+
+            return $saved;
+        } finally {
+            $this->assetUpdateConditions = $previousConditions;
+            $this->tempAllowCallbacks    = $this->allowCallbacks;
+
+            if (! $saved) {
+                $properties->setVersion($loaded);
+            }
         }
-        if ($this->db->affectedRows() === 0) {
+    }
+
+    #[Override]
+    protected function doUpdate($id = null, $row = null): bool
+    {
+        if ($this->assetUpdateConditions === null) {
+            return parent::doUpdate($id, $row);
+        }
+
+        $this->where($this->assetUpdateConditions);
+        $result = parent::doUpdate($id, $row);
+        if ($result && $this->db->affectedRows() === 0) {
             throw AssetException::forCustomPropertyConflict();
         }
 
-        $properties->setVersion($next);
-
-        return true;
+        return $result;
     }
 
     /**

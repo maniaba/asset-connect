@@ -12,6 +12,7 @@ use Maniaba\AssetConnect\Exceptions\AssetException;
 use Maniaba\AssetConnect\Models\AssetModel;
 use Tests\Support\AssetCollections\FakeDocumentCollection;
 use Tests\Support\AssetConnectFeatureTestCase;
+use Tests\Support\Models\CustomSaveAssetModel;
 
 /**
  * @internal
@@ -53,6 +54,8 @@ final class AssetSaveEventsTest extends AssetConnectFeatureTestCase
 
     public function testSaveRejectsAnOutdatedCustomPropertyVersion(): void
     {
+        $this->assetConfig->assetModel = CustomSaveAssetModel::class;
+
         $asset = $this->createFakeEntity()
             ->addAsset($this->createSourceFile('version.txt', 'asset content'))
             ->usingFileName('version.txt')
@@ -82,9 +85,13 @@ final class AssetSaveEventsTest extends AssetConnectFeatureTestCase
         $saved = AssetModel::init(false)->find($asset->id);
         $this->assertInstanceOf(Asset::class, $saved);
         $this->assertSame(['title' => 'Current'], $saved->getCustomProperties());
+        $this->assertSame('Saved by custom model', $saved->name);
 
-        $this->assertTrue($asset->setCustomProperty('title', 'Next')->save());
+        $model = AssetModel::init(false);
+        $this->assertTrue($model->save($asset->setCustomProperty('title', 'Next')->expectCustomPropertiesVersion(2)));
         $this->assertSame(3, $asset->metadata->userCustom->getVersion());
+        $this->assertTrue($model->save($asset->setCustomProperty('title', 'Final')));
+        $this->assertSame(4, $asset->metadata->userCustom->getVersion());
     }
 
     private function resetAssetSaveEventListeners(): void
