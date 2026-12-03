@@ -33,6 +33,11 @@ final class UserCustomProperty extends BaseProperty
         return $properties;
     }
 
+    public function getAllWithVersion(): array
+    {
+        return $this->getAll() + [self::VERSION => $this->getVersion()];
+    }
+
     #[Override]
     public function set(string $key, mixed $value): void
     {

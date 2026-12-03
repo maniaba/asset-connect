@@ -14,7 +14,6 @@ use InvalidArgumentException;
 use JsonSerializable;
 use Maniaba\AssetConnect\Asset\Interfaces\AssetCollectionDefinitionInterface;
 use Maniaba\AssetConnect\Asset\Interfaces\AuthorizableAssetCollectionDefinitionInterface;
-use Maniaba\AssetConnect\Asset\Properties\UserCustomProperty;
 use Maniaba\AssetConnect\Asset\Traits\AssetFileInfoTrait;
 use Maniaba\AssetConnect\Asset\Traits\AssetMimeTypeTrait;
 use Maniaba\AssetConnect\AssetCollection\AssetCollectionDefinitionFactory;
@@ -658,12 +657,11 @@ class Asset extends Entity implements JsonSerializable
             'updated_at'          => $this->updated_at,
             'deleted_at'          => $this->deleted_at,
             'order'               => $this->order,
-            'custom_properties'   => $this->getCustomProperties(),
+            'custom_properties'   => $this->getMetadata()->userCustom->getAllWithVersion(),
             'url'                 => $this->getUrl(),
             'url_relative'        => $this->getUrlRelative(),
             'variants'            => [],
         ];
-        $data['custom_properties'][UserCustomProperty::VERSION] = $this->getMetadata()->userCustom->getVersion();
 
         foreach ($this->getMetadata()->assetVariant->getVariants() as $variant) {
             $data['variants'][$variant->name] = [

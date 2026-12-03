@@ -53,4 +53,12 @@ final class UserCustomPropertiesTest extends CIUnitTestCase
         $this->assertArrayHasKey('user_custom', $json);
         $this->assertSame($properties, $json['user_custom']);
     }
+
+    public function testGetAllWithVersionIncludesTheServerVersion(): void
+    {
+        $properties = new UserCustomProperty(['title' => 'Document', 'version' => 2]);
+
+        $this->assertSame(['title' => 'Document'], $properties->getAll());
+        $this->assertSame(['title' => 'Document', 'version' => 2], $properties->getAllWithVersion());
+    }
 }
