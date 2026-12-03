@@ -56,12 +56,12 @@ final class UserCustomPropertiesTest extends CIUnitTestCase
 
     public function testGetAllWithVersionIncludesTheServerVersion(): void
     {
-        $properties = new UserCustomProperty(['title' => 'Document', '_asset_metadata_version_' => 2]);
+        $properties = new UserCustomProperty(['title' => 'Document', '__metadata_version__' => 2]);
         $properties->set('version', 'draft');
 
         $this->assertSame(['title' => 'Document', 'version' => 'draft'], $properties->getAll());
         $this->assertSame(
-            ['title' => 'Document', 'version' => 'draft', '_asset_metadata_version_' => 2],
+            ['title' => 'Document', 'version' => 'draft', '__metadata_version__' => 2],
             $properties->getAllWithVersion(),
         );
     }

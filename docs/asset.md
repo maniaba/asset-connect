@@ -472,7 +472,7 @@ Saves the asset to the database.
 
 When the model save succeeds without model errors, `save()` dispatches `asset.updated`.
 
-Send the original `custom_properties._asset_metadata_version_` integer from the asset JSON with custom property edits. Apply the editable properties and pass the version to `$asset->expectCustomPropertiesVersion($version)->save()`. If the database has a newer version, `save()` throws an `AssetException` with code `409`. After a successful save, the asset uses its new version for subsequent saves. New assets start at version `1`, and existing records without a saved version return `0`.
+Send the original `custom_properties.__metadata_version__` integer from the asset JSON with custom property edits. Apply the editable properties and pass the version to `$asset->expectCustomPropertiesVersion($version)->save()`. If the database has a newer version, `save()` throws an `AssetException` with code `409`. After a successful save, the asset uses its new version for subsequent saves. New assets start at version `1`, and existing records without a saved version return `0`.
 
 **Returns:**
 - True if the asset was saved successfully, false otherwise.

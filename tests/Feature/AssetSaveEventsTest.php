@@ -67,7 +67,7 @@ final class AssetSaveEventsTest extends AssetConnectFeatureTestCase
         $fresh = AssetModel::init(false)->find($asset->id);
         $this->assertInstanceOf(Asset::class, $fresh);
         $this->assertSame(2, $fresh->metadata->userCustom->getVersion());
-        $this->assertSame(2, $fresh->getCustomProperty('_asset_metadata_version_'));
+        $this->assertSame(2, $fresh->getCustomProperty('__metadata_version__'));
         $this->assertSame($asset->metadata->userCustom->getVersion(), $fresh->metadata->userCustom->getVersion());
 
         $fresh->setCustomProperty('title', 'Outdated');
