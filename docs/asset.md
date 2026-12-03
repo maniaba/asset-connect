@@ -472,6 +472,10 @@ Saves the asset to the database.
 
 When the model save succeeds without model errors, `save()` dispatches `asset.updated`.
 
+Each asset has one read-only custom property version. Asset metadata writes advance it, and an asset loaded with an older version throws `CustomPropertyConflictException` with code `409`. Changes to different custom properties can also conflict because the version covers the entire group.
+
+For web forms, keep `custom_properties_version` from the asset JSON when the form opens and submit it as a string. After loading the asset and applying the submitted changes, use `$asset->saveWithCustomPropertiesVersion($submittedVersion)`. Return HTTP 409 if the exception is thrown so the user can reload the asset. The library generates the new version after a successful save. Existing assets without a stored version report `"0"` until their first metadata write.
+
 **Returns:**
 - True if the asset was saved successfully, false otherwise.
 

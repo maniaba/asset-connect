@@ -13,6 +13,11 @@ use Stringable;
 
 final readonly class AssetMetadata implements JsonSerializable, Stringable
 {
+    /**
+     * @internal
+     */
+    public const string USER_CUSTOM_VERSION = 'user_custom_version';
+
     public UserCustomProperty $userCustom;
     public InternalProperty $internal;
     public AssetVariantProperty $assetVariant;
@@ -22,6 +27,7 @@ final readonly class AssetMetadata implements JsonSerializable, Stringable
         $this->userCustom   = UserCustomProperty::create($metadata);
         $this->internal     = InternalProperty::create($metadata);
         $this->assetVariant = AssetVariantProperty::create($metadata);
+        $this->userCustom->restoreVersion((string) ($metadata[self::USER_CUSTOM_VERSION] ?? '0'));
     }
 
     #[Override]
@@ -31,6 +37,7 @@ final readonly class AssetMetadata implements JsonSerializable, Stringable
             ...$this->userCustom->jsonSerialize(),
             ...$this->internal->jsonSerialize(),
             ...$this->assetVariant->jsonSerialize(),
+            self::USER_CUSTOM_VERSION => $this->userCustom->getVersion(),
         ];
     }
 

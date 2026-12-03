@@ -4,12 +4,17 @@ declare(strict_types=1);
 
 namespace Maniaba\AssetConnect\Models;
 
+use Closure;
+use CodeIgniter\Database\BaseBuilder;
 use CodeIgniter\Database\ConnectionInterface;
 use CodeIgniter\Entity\Entity;
 use CodeIgniter\Validation\ValidationInterface;
+use InvalidArgumentException;
 use Maniaba\AssetConnect\Asset\Asset;
+use Maniaba\AssetConnect\Asset\AssetMetadata;
 use Maniaba\AssetConnect\Asset\Interfaces\AssetCollectionDefinitionInterface;
 use Maniaba\AssetConnect\Config\Asset as AssetConfig;
+use Maniaba\AssetConnect\Exceptions\CustomPropertyConflictException;
 use Maniaba\AssetConnect\Traits\UseAssetConnectTrait;
 use Override;
 use RuntimeException;
@@ -33,7 +38,8 @@ class AssetModel extends BaseModel
     private const string METADATA_COLUMN             = 'metadata';
     private const string USER_CUSTOM_METADATA_OBJECT = 'user_custom';
 
-    protected $allowedFields = [
+    private ?Asset $versionedAsset = null;
+    protected $allowedFields       = [
         'entity_type', 'entity_id', 'collection', 'storage', 'name', 'file_name', 'mime_type', 'size', 'path', 'order', 'metadata', 'created_at', 'updated_at', 'deleted_at',
     ];
     protected $useSoftDeletes  = true;
@@ -73,6 +79,123 @@ class AssetModel extends BaseModel
     protected function setConfigTableName(): string
     {
         return 'assets';
+    }
+
+    #[Override]
+    public function insert($row = null, bool $returnID = true)
+    {
+        if (! $row instanceof Asset) {
+            return parent::insert($row, $returnID);
+        }
+
+        $properties = $row->metadata->userCustom;
+        $previous   = $properties->getVersion();
+        $properties->restoreVersion(self::nextVersion($previous));
+        $result = false;
+
+        try {
+            return $result = parent::insert($row, $returnID);
+        } finally {
+            if ($result === false) {
+                $properties->restoreVersion($previous);
+            }
+        }
+    }
+
+    #[Override]
+    public function update($id = null, $row = null): bool
+    {
+        $previous = $this->versionedAsset;
+        $target   = is_array($id) && count($id) === 1 ? reset($id) : $id;
+
+        $asset = $row instanceof Asset && $row->id > 0 ? $row : null;
+        if ($asset !== null && $id !== null
+            && ((! is_int($target) && ! is_string($target)) || (string) $target !== (string) $asset->id)
+        ) {
+            throw new InvalidArgumentException('An asset object can only update its own record.');
+        }
+
+        $this->versionedAsset = $asset;
+
+        try {
+            return parent::update($asset->id ?? $id, $row);
+        } finally {
+            $this->versionedAsset     = $previous;
+            $this->tempAllowCallbacks = $this->allowCallbacks;
+        }
+    }
+
+    #[Override]
+    protected function doUpdate($id = null, $row = null): bool
+    {
+        $asset = $this->versionedAsset;
+        if ($asset === null || ! isset($row[self::METADATA_COLUMN])) {
+            return parent::doUpdate($id, $row);
+        }
+
+        $properties                                   = $asset->metadata->userCustom;
+        $expected                                     = $properties->getVersion();
+        $version                                      = self::nextVersion($expected);
+        $metadata                                     = json_decode($row[self::METADATA_COLUMN], true, 512, JSON_THROW_ON_ERROR);
+        $metadata[AssetMetadata::USER_CUSTOM_VERSION] = $version;
+        $row[self::METADATA_COLUMN]                   = json_encode($metadata, JSON_THROW_ON_ERROR);
+
+        $builder = $this->builder();
+        $this->groupUpdateConditions($builder);
+        $builder->where($this->versionExpression(), $expected);
+        $builder->where($this->table . '.' . $this->deletedField);
+
+        if (! parent::doUpdate($id, $row)) {
+            return false;
+        }
+
+        if ($this->db->affectedRows() === 0) {
+            throw new CustomPropertyConflictException();
+        }
+
+        $properties->restoreVersion($version);
+
+        return true;
+    }
+
+    private static function nextVersion(string $previous): string
+    {
+        return (string) max((int) (microtime(true) * 1_000_000), (int) $previous + 1);
+    }
+
+    private function versionExpression(): string
+    {
+        $column = $this->db->protectIdentifiers($this->table . '.' . self::METADATA_COLUMN, false, true);
+        $source = "NULLIF({$column}, '')";
+        $key    = AssetMetadata::USER_CUSTOM_VERSION;
+        $path   = '$.' . $key;
+
+        $version = match ($this->getDatabasePlatform()) {
+            'MySQLi'         => "JSON_UNQUOTE(JSON_EXTRACT({$source}, '{$path}'))",
+            'Postgre'        => "CAST({$source} AS JSONB) ->> '{$key}'",
+            'SQLite3'        => "CAST(JSON_EXTRACT({$source}, '{$path}') AS TEXT)",
+            'SQLSRV', 'OCI8' => "JSON_VALUE({$source}, '{$path}')",
+            default          => throw new RuntimeException('Unsupported database platform for asset version checks.'),
+        };
+
+        return "COALESCE({$version}, '0')";
+    }
+
+    /**
+     * @psalm-suppress InaccessibleProperty The closure runs inside BaseBuilder's scope.
+     */
+    private function groupUpdateConditions(BaseBuilder $builder): void
+    {
+        if ($builder->getCompiledQBWhere() === []) {
+            return;
+        }
+
+        // Keep an existing OR from bypassing the version predicate.
+        $group = Closure::bind(static function (BaseBuilder $builder): void {
+            array_unshift($builder->QBWhere, ['condition' => '(', 'escape' => false]);
+            $builder->QBWhere[] = ['condition' => ')', 'escape' => false];
+        }, null, BaseBuilder::class);
+        $group($builder);
     }
 
     /**

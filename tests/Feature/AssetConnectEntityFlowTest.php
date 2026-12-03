@@ -629,6 +629,7 @@ final class AssetConnectEntityFlowTest extends AssetConnectFeatureTestCase
         $this->assertSame($refetched->id, $serialized['id']);
         $this->assertSame($refetched->file_name, $serialized['file_name']);
         $this->assertSame($refetched->getCustomProperties(), $serialized['custom_properties']);
+        $this->assertSame($refetched->getCustomPropertiesVersion(), $serialized['custom_properties_version']);
         $this->assertStringContainsString('/assets/storage/fake-assets/documents/accessor.txt', (string) $serialized['url']);
         $this->assertStringContainsString('/assets/storage/fake-assets/documents/accessor.txt', (string) $serialized['url_relative']);
     }
