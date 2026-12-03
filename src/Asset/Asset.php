@@ -22,7 +22,6 @@ use Maniaba\AssetConnect\Config\Asset as AssetConfig;
 use Maniaba\AssetConnect\Enums\AssetVisibility;
 use Maniaba\AssetConnect\Events\AssetUpdated;
 use Maniaba\AssetConnect\Exceptions\AssetException;
-use Maniaba\AssetConnect\Exceptions\CustomPropertyConflictException;
 use Maniaba\AssetConnect\Exceptions\FileException;
 use Maniaba\AssetConnect\Models\AssetModel;
 use Maniaba\AssetConnect\Services\AssetAccessService;
@@ -125,7 +124,7 @@ class Asset extends Entity implements JsonSerializable
     final protected function setMetadata(AssetMetadata|string|null $metadata): static
     {
         if (is_string($metadata)) {
-            $metadata = new AssetMetadata(json_decode($metadata, true) ?? []);
+            $metadata = new AssetMetadata(json_decode($metadata, true));
         } elseif ($metadata === null) {
             $metadata = new AssetMetadata();
         }
@@ -142,7 +141,7 @@ class Asset extends Entity implements JsonSerializable
 
             if (is_string($value)) {
                 $value          = json_decode($value, true);
-                $this->metadata = new AssetMetadata($value ?? []);
+                $this->metadata = new AssetMetadata($value);
             } elseif (is_array($value)) {
                 $this->metadata = new AssetMetadata($value);
             } elseif ($value instanceof AssetMetadata) {
@@ -393,11 +392,6 @@ class Asset extends Entity implements JsonSerializable
         return $this->getMetadata()->userCustom->getAll();
     }
 
-    public function getCustomPropertiesVersion(): string
-    {
-        return $this->getMetadata()->userCustom->getVersion();
-    }
-
     public function getInternalProperty(string $propertyName): mixed
     {
         return $this->getMetadata()->internal->get($propertyName);
@@ -502,8 +496,6 @@ class Asset extends Entity implements JsonSerializable
      * Save the asset to the database.
      *
      * @return bool True if the asset was saved successfully, false otherwise
-     *
-     * @throws CustomPropertyConflictException If the version no longer matches the stored asset
      */
     public function save(): bool
     {
@@ -524,20 +516,6 @@ class Asset extends Entity implements JsonSerializable
         }
 
         return $result;
-    }
-
-    /**
-     * Save changes submitted with the custom property version read when the edit started.
-     *
-     * @throws CustomPropertyConflictException
-     */
-    public function saveWithCustomPropertiesVersion(string $expectedVersion): bool
-    {
-        if ($expectedVersion !== $this->getCustomPropertiesVersion()) {
-            throw new CustomPropertyConflictException();
-        }
-
-        return $this->save();
     }
 
     private function copyStoragePath(StorageDiskInterface $sourceDisk, StorageDiskInterface $targetDisk, string $path): void
@@ -656,22 +634,21 @@ class Asset extends Entity implements JsonSerializable
     {
         // need to hide a file path on storage
         $data = [
-            'id'                        => $this->id,
-            'entity_id'                 => $this->entity_id,
-            'name'                      => $this->name,
-            'file_name'                 => $this->file_name,
-            'mime_type'                 => $this->mime_type,
-            'size'                      => $this->size,
-            'size_human_readable'       => $this->getHumanReadableSize(),
-            'created_at'                => $this->created_at,
-            'updated_at'                => $this->updated_at,
-            'deleted_at'                => $this->deleted_at,
-            'order'                     => $this->order,
-            'custom_properties'         => $this->getCustomProperties(),
-            'custom_properties_version' => $this->getCustomPropertiesVersion(),
-            'url'                       => $this->getUrl(),
-            'url_relative'              => $this->getUrlRelative(),
-            'variants'                  => [],
+            'id'                  => $this->id,
+            'entity_id'           => $this->entity_id,
+            'name'                => $this->name,
+            'file_name'           => $this->file_name,
+            'mime_type'           => $this->mime_type,
+            'size'                => $this->size,
+            'size_human_readable' => $this->getHumanReadableSize(),
+            'created_at'          => $this->created_at,
+            'updated_at'          => $this->updated_at,
+            'deleted_at'          => $this->deleted_at,
+            'order'               => $this->order,
+            'custom_properties'   => $this->getCustomProperties(),
+            'url'                 => $this->getUrl(),
+            'url_relative'        => $this->getUrlRelative(),
+            'variants'            => [],
         ];
 
         foreach ($this->getMetadata()->assetVariant->getVariants() as $variant) {
